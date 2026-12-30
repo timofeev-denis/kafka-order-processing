@@ -1,17 +1,22 @@
 package ru.code4fun.study;
 
-//TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
-// click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
-public class Main {
-    static void main() {
-        //TIP Press <shortcut actionId="ShowIntentionActions"/> with your caret at the highlighted text
-        // to see how IntelliJ IDEA suggests fixing it.
-        IO.println(String.format("Hello and welcome!"));
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-        for (int i = 1; i <= 5; i++) {
-            //TIP Press <shortcut actionId="Debug"/> to start debugging your code. We have set one <icon src="AllIcons.Debugger.Db_set_breakpoint"/> breakpoint
-            // for you, but you can always add more by pressing <shortcut actionId="ToggleLineBreakpoint"/>.
-            IO.println("i = " + i);
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+
+public class Main {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
+
+    static void main() throws ExecutionException, InterruptedException {
+        try (var publisher = new OrderEventPublisher()) {
+            for (String orderEvent : List.of("ORDER_CREATED", "ORDER_PAID", "ORDER_SHIPPED")) {
+                for (String orderId : List.of("order-100", "order-101", "order-102")) {
+                    publisher.send(orderId, orderEvent);
+                }
+            }
         }
     }
 }
