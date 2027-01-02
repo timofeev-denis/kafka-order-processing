@@ -163,4 +163,4 @@ docker exec -it order-processing-kafka \
 - [ ] Выполнен эксперимент B.
 - [ ] Выполнен эксперимент C.
 - [ ] Результаты проверены через CLI consumer.
-- [ ] Наблюдения зафиксированы в `infra/kafka/README.md`.
+- [ ] Наблюдения зафиксированы в `docs/tasks/result-002.md`.

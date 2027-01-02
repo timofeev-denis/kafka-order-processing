@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeoutException;
 
 public class OrderEventPublisher implements AutoCloseable {
 
@@ -27,20 +28,24 @@ public class OrderEventPublisher implements AutoCloseable {
         properties.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         properties.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         properties.put(ProducerConfig.ACKS_CONFIG, "all");
-        properties.put(ProducerConfig.BATCH_SIZE_CONFIG, 256);
-        properties.put(ProducerConfig.LINGER_MS_CONFIG, 100);
+        properties.put(ProducerConfig.MAX_BLOCK_MS_CONFIG, 5000);
 
         this.kafkaProducer = new KafkaProducer<>(properties);
     }
 
-    public RecordMetadata send(String orderId, String event) throws ExecutionException, InterruptedException {
-        ProducerRecord<String, String> record = new ProducerRecord<>(ORDERS_TOPIC, orderId, event);
-        return _send(record, orderId);
+    public RecordMetadata send(String event) throws ExecutionException, InterruptedException, TimeoutException {
+        ProducerRecord<String, String> record = new ProducerRecord<>(ORDERS_TOPIC, event);
+        return _sendAndWaitForResponse(record, EMPTY_KEY);
     }
 
-    public RecordMetadata send(String event) throws ExecutionException, InterruptedException {
-        ProducerRecord<String, String> record = new ProducerRecord<>(ORDERS_TOPIC, event);
-        return _send(record, EMPTY_KEY);
+    public RecordMetadata send(String orderId, String event) throws ExecutionException, InterruptedException, TimeoutException {
+        ProducerRecord<String, String> record = new ProducerRecord<>(ORDERS_TOPIC, orderId, event);
+        return _sendAndWaitForResponse(record, orderId);
+    }
+
+    public RecordMetadata send(int partition, String orderId, String event) throws ExecutionException, InterruptedException, TimeoutException {
+        ProducerRecord<String, String> record = new ProducerRecord<>(ORDERS_TOPIC, partition, orderId, event);
+        return _sendAndWaitForResponse(record, orderId);
     }
 
     public Future<RecordMetadata> sendAsync(String event) {
@@ -89,8 +94,11 @@ public class OrderEventPublisher implements AutoCloseable {
                 .forEach(e -> LOGGER.info("{}: {}", e.getKey().name(), e.getValue().metricValue()));
     }
 
-    private RecordMetadata _send(ProducerRecord<String, String> record, String key) throws InterruptedException, ExecutionException {
-        RecordMetadata metadata = kafkaProducer.send(record).get();
+    private RecordMetadata _sendAndWaitForResponse(ProducerRecord<String, String> record, String key)
+            throws InterruptedException, ExecutionException, TimeoutException {
+
+        Future<RecordMetadata> future = kafkaProducer.send(record);
+        RecordMetadata metadata = future.get();
         LOGGER.info("key={} value={} partition={} offset={}", key, record.value(), metadata.partition(), metadata.offset());
         return metadata;
     }
